@@ -1,0 +1,14 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Transmission state and downloads
+data/
+config/
+
+# OS / editor cruft
+.DS_Store
+*.swp
+.idea/
+.vscode/
