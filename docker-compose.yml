@@ -1,3 +1,5 @@
+name: transmission
+
 services:
   transmission:
     image: haugene/transmission-openvpn:latest
@@ -20,7 +22,9 @@ services:
       #   us2000.nordvpn.com.udp   (specific server)
       #   us                       (any US server)
       #   p2p                      (NordVPN's P2P-optimized group, recommended for torrenting)
-      - OPENVPN_CONFIG=p2p
+      # Refresher sidecar overrides this at runtime with a specific server
+      # (e.g. us12345.nordvpn.com.udp). Default = whole P2P group.
+      - OPENVPN_CONFIG=${OPENVPN_CONFIG:-p2p}
       - OPENVPN_USERNAME=${OPENVPN_USERNAME}
       - OPENVPN_PASSWORD=${OPENVPN_PASSWORD}
       - NORDVPN_PROTOCOL=udp
@@ -44,3 +48,29 @@ services:
       driver: json-file
       options:
         max-size: "10m"
+
+  nordvpn-refresher:
+    build: ./refresher
+    container_name: nordvpn-refresher
+    restart: unless-stopped
+    depends_on:
+      - transmission
+    environment:
+      - REFRESH_INTERVAL_SECS=3600
+      - LOAD_THRESHOLD_PP=20
+      - NORDVPN_PROTOCOL=udp
+      - NORD_GROUP_IDENTIFIER=legacy_p2p
+      - TRANSMISSION_SERVICE=transmission
+    volumes:
+      # Read repo so the sidecar can run `docker compose` on our compose file
+      - .:/workspace
+      # Persist which server we're currently pinned to across restarts
+      - ./.refresher-state:/state
+      # Talk to the host docker daemon to recreate the transmission service.
+      # NOTE: mounting the socket effectively gives this container root on
+      # the host. Only run code you trust in this sidecar.
+      - /var/run/docker.sock:/var/run/docker.sock
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"

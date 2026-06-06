@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# At-a-glance VPN healthcheck for the dockerized transmission stack.
+#
+#   OK   container is running
+#   OK   tun0 (VPN tunnel) is up
+#   OK   container's public IP differs from your host's public IP
+#   info which Nord server the refresher has pinned us to (if any)
+#
+# Exit code: 0 = all green, non-zero = something to look at.
+
+set -uo pipefail
+
+CONTAINER="transmission"
+STATE_FILE="/Users/rahulvaidun/transmission/.refresher-state/current-server"
+
+GREEN=$'\e[32m'; RED=$'\e[31m'; YELLOW=$'\e[33m'; DIM=$'\e[2m'; RESET=$'\e[0m'
+ok()   { printf '  %sOK  %s  %s\n' "$GREEN"  "$RESET" "$1"; }
+bad()  { printf '  %sFAIL%s  %s\n' "$RED"    "$RESET" "$1"; }
+warn() { printf '  %sWARN%s  %s\n' "$YELLOW" "$RESET" "$1"; }
+info() { printf '  %sinfo%s  %s\n' "$DIM"    "$RESET" "$1"; }
+
+# 1. docker reachable?
+if ! docker info >/dev/null 2>&1; then
+    bad "docker daemon not reachable. start Docker / OrbStack."
+    exit 10
+fi
+
+# 2. container running?
+running="$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || echo notfound)"
+if [[ "$running" != "true" ]]; then
+    bad "container '$CONTAINER' not running ($running). start with: docker compose up -d"
+    exit 1
+fi
+ok "container '$CONTAINER' is running"
+
+# 3. tun0 up?
+tun0_addr="$(docker exec "$CONTAINER" ip -o -4 addr show tun0 2>/dev/null | awk '{print $4}')"
+if [[ -z "$tun0_addr" ]]; then
+    bad "tun0 (VPN tunnel) is NOT up. check: docker logs $CONTAINER"
+    exit 2
+fi
+ok "tun0 is up ($tun0_addr)"
+
+# 4. IP comparison — the critical check
+host_ip="$(curl -s -m 5 https://ifconfig.me 2>/dev/null || true)"
+vpn_ip="$(docker exec "$CONTAINER" curl -s -m 5 https://ifconfig.me 2>/dev/null || true)"
+
+if [[ -z "$vpn_ip" ]]; then
+    bad "container has no internet — VPN tunnel may be broken. check: docker logs $CONTAINER"
+    exit 3
+fi
+if [[ -z "$host_ip" ]]; then
+    warn "couldn't determine host public IP (ifconfig.me unreachable); VPN IP is $vpn_ip"
+else
+    if [[ "$host_ip" == "$vpn_ip" ]]; then
+        bad "container IP ($vpn_ip) == host IP. VPN IS NOT MASKING YOUR TRAFFIC."
+        exit 4
+    fi
+    ok "VPN IP ($vpn_ip) differs from host IP ($host_ip)"
+fi
+
+# 5. which server is OpenVPN actually connected to?
+# Parse it from the openvpn process's `--config` arg. The filename looks like
+# `us12345.nordvpn.com.udp.ovpn`; strip extensions to get the hostname.
+ovpn_cfg="$(docker exec "$CONTAINER" sh -c "ps -ww -eo args 2>/dev/null | grep -m1 -oE '\\-\\-config [^ ]+\\.ovpn'" 2>/dev/null | awk '{print $2}')"
+if [[ -z "$ovpn_cfg" ]]; then
+    warn "couldn't determine the OpenVPN config in use (skipping fastest-server check)"
+    current_host=""
+else
+    server_file="$(basename "$ovpn_cfg")"          # e.g. us12345.nordvpn.com.udp.ovpn
+    current_host="${server_file%.ovpn}"            # us12345.nordvpn.com.udp
+    current_host="${current_host%.udp}"            # us12345.nordvpn.com
+    current_host="${current_host%.tcp}"
+    info "OpenVPN connected to: $current_host  (config: $server_file)"
+fi
+
+# 6. refresher pin state
+if [[ -f "$STATE_FILE" ]]; then
+    pinned="$(cat "$STATE_FILE")"
+    [[ -n "$pinned" ]] && info "refresher has pinned us to: $pinned"
+else
+    info "refresher has not yet pinned a server (haugene picked one from the P2P group at boot)"
+fi
+
+# 7. is it the fastest? Compare current server's load to Nord's top P2P pick.
+if [[ -n "$current_host" ]]; then
+    NORD_API="https://api.nordvpn.com/v1/servers"
+    parse_load='
+import json, sys
+try:
+    d = json.load(sys.stdin)
+    if d:
+        print(d[0].get("load", ""))
+        print(d[0].get("hostname", ""))
+except Exception:
+    pass
+'
+    best_resp="$(curl -fsS -m 8 "$NORD_API/recommendations?filters%5Bservers_groups%5D%5Bidentifier%5D=legacy_p2p&limit=1" 2>/dev/null \
+                 | python3 -c "$parse_load" 2>/dev/null || true)"
+    best_load="$(printf '%s\n' "$best_resp" | sed -n '1p')"
+    best_host="$(printf '%s\n' "$best_resp" | sed -n '2p')"
+
+    current_resp="$(curl -fsS -m 8 "$NORD_API?filters%5Bhostname%5D=${current_host}&limit=1" 2>/dev/null \
+                    | python3 -c "$parse_load" 2>/dev/null || true)"
+    current_load="$(printf '%s\n' "$current_resp" | sed -n '1p')"
+
+    if [[ -z "$best_host" || -z "$best_load" ]]; then
+        warn "Nord recommendations API unreachable; can't compare server speeds"
+    elif [[ -z "$current_load" ]]; then
+        warn "Nord couldn't tell us the current server's load (host=$current_host)"
+        info "Nord's current top P2P pick: $best_host (load ${best_load}%)"
+    else
+        if [[ "$current_host" == "$best_host" ]]; then
+            ok "on Nord's recommended P2P server right now (load ${current_load}%)"
+        else
+            delta=$(( current_load - best_load ))
+            if (( delta >= 20 )); then
+                warn "Nord recommends $best_host (load ${best_load}%) — ${delta}pp lower than current (${current_load}%). Refresher should switch within the hour."
+            elif (( delta > 0 )); then
+                info "Nord's top pick is $best_host (load ${best_load}%); current is $current_host (load ${current_load}%). Difference (${delta}pp) below the 20pp switch threshold."
+            else
+                ok "current server (load ${current_load}%) is at or below Nord's top P2P pick $best_host (load ${best_load}%)"
+            fi
+        fi
+    fi
+fi

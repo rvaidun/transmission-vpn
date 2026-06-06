@@ -7,6 +7,9 @@
 data/
 config/
 
+# NordVPN refresher sidecar state (which server we're pinned to)
+.refresher-state/
+
 # OS / editor cruft
 .DS_Store
 *.swp

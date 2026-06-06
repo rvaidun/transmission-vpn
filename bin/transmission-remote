@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Wrapper that runs `transmission-remote` INSIDE the dockerized container.
+#
+# - No host-side transmission-remote binary is needed (or wanted): the only
+#   transmission-remote on this machine lives inside the VPN-wrapped netns.
+# - The container is auto-started if not running.
+# - VPN safety is provided by the haugene image's built-in killswitch: if the
+#   tunnel drops, the container has no egress, so transmission can't peer.
+# - RPC credentials are read from the container's own environment (which
+#   docker-compose populated from .env), so this wrapper never touches secrets.
+#
+# Notes/limitations:
+#   - File paths passed to flags like `-a /path/to/foo.torrent` are evaluated
+#     INSIDE the container. Drop one-off .torrent files into ./data/watch/ or
+#     reference them under /data/... (./data is bind-mounted there).
+#     Magnet URIs work transparently.
+
+set -euo pipefail
+
+REPO_DIR="/Users/rahulvaidun/transmission"
+CONTAINER="transmission"
+RPC_HOST_PORT="127.0.0.1:9091"
+RPC_WAIT_SECS=90
+
+die()  { printf 'transmission-remote(wrapper): %s\n' "$*" >&2; exit 1; }
+note() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >&2; }
+
+# --- Docker reachable? --------------------------------------------------------
+docker info >/dev/null 2>&1 || die "docker daemon not reachable. start Docker / OrbStack."
+
+# --- Start container if needed ------------------------------------------------
+running="$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || echo notfound)"
+if [[ "$running" != "true" ]]; then
+    note "container '$CONTAINER' not running ($running). starting via docker compose..."
+    ( cd "$REPO_DIR" && docker compose up -d ) >&2
+fi
+
+# --- Wait for transmission RPC ------------------------------------------------
+note "waiting for transmission RPC at $RPC_HOST_PORT..."
+for i in $(seq 1 "$RPC_WAIT_SECS"); do
+    code="$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://$RPC_HOST_PORT/transmission/rpc" 2>/dev/null || echo 000)"
+    # 401 = auth required (healthy); 409 = needs session id (healthy); 200 = open
+    case "$code" in
+        200|401|409) note "transmission RPC ready"; break ;;
+    esac
+    if (( i == RPC_WAIT_SECS )); then
+        die "transmission RPC did not come up within ${RPC_WAIT_SECS}s. check: docker logs $CONTAINER"
+    fi
+    sleep 1
+done
+
+# --- Run transmission-remote INSIDE the container -----------------------------
+# Auth env vars (TRANSMISSION_RPC_USERNAME / TRANSMISSION_RPC_PASSWORD) live in
+# the container, set by docker-compose from .env. We let the container's shell
+# expand them so the host never touches the password.
+exec docker exec -i "$CONTAINER" sh -c \
+    'exec transmission-remote -n "$TRANSMISSION_RPC_USERNAME:$TRANSMISSION_RPC_PASSWORD" "$@"' \
+    sh "$@"

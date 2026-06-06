@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Force an immediate switch to Nord's currently-recommended P2P server,
+# bypassing the hourly schedule and the load-delta threshold.
+#
+# Reuses the sidecar's own one-shot logic (refresh-once.sh) with
+# LOAD_THRESHOLD_PP=0 so it switches on any difference. No-ops if we're
+# already on the recommended server. Reads/writes the same state file the
+# scheduled refresher uses, so the two stay consistent.
+
+set -euo pipefail
+
+CONTAINER="nordvpn-refresher"
+
+die() { printf 'transmission-vpn-refresh: %s\n' "$*" >&2; exit 1; }
+
+docker info >/dev/null 2>&1 || die "docker daemon not reachable. start Docker / OrbStack."
+
+running="$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || echo notfound)"
+if [[ "$running" != "true" ]]; then
+    die "sidecar '$CONTAINER' not running ($running). bring stack up: cd /Users/rahulvaidun/transmission && docker compose up -d"
+fi
+
+exec docker exec -e LOAD_THRESHOLD_PP=0 "$CONTAINER" /usr/local/bin/refresh-once.sh
