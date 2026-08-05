@@ -28,7 +28,7 @@ Based on [haugene/docker-transmission-openvpn](https://haugene.github.io/docker-
 4. Put the CLI wrappers on your PATH:
 
    ```bash
-   echo 'export PATH="/Users/rahulvaidun/transmission/bin:$PATH"' >> ~/.zshrc
+   echo "export PATH=\"$(pwd)/bin:\$PATH\"" >> ~/.zshrc
    exec zsh
    ```
 

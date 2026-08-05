@@ -13,8 +13,8 @@ services:
       - "9091:9091"
     volumes:
       - /etc/localtime:/etc/localtime:ro
-      - ./data:/data
-      - ./config:/config
+      - ${HOST_REPO_DIR:?HOST_REPO_DIR must be set in .env to the absolute path of this repo on the host}/data:/data
+      - ${HOST_REPO_DIR}/config:/config
     environment:
       # --- VPN ---
       - OPENVPN_PROVIDER=NORDVPN
@@ -62,10 +62,14 @@ services:
       - NORD_GROUP_IDENTIFIER=legacy_p2p
       - TRANSMISSION_SERVICE=transmission
     volumes:
-      # Read repo so the sidecar can run `docker compose` on our compose file
-      - .:/workspace
+      # Read repo so the sidecar can run `docker compose` on our compose file.
+      # Must be an absolute host path so the sidecar's own `docker compose up`
+      # resolves ./data and ./config against the real host repo, not against
+      # /workspace inside the sidecar (which used to silently mount a scratch
+      # dir inside the docker VM).
+      - ${HOST_REPO_DIR}:/workspace
       # Persist which server we're currently pinned to across restarts
-      - ./.refresher-state:/state
+      - ${HOST_REPO_DIR}/.refresher-state:/state
       # Talk to the host docker daemon to recreate the transmission service.
       # NOTE: mounting the socket effectively gives this container root on
       # the host. Only run code you trust in this sidecar.
