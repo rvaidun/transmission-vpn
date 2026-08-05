@@ -38,6 +38,7 @@ Based on [haugene/docker-transmission-openvpn](https://haugene.github.io/docker-
 - **`transmission-remote -l`** — the wrapper at `bin/transmission-remote` runs the real binary **inside** the container, auto-starting the container if it's not up and reading creds from the container's own env. You never need `transmission-cli` installed on your host.
 - **`transmission-vpn-status`** — one-shot health check. Confirms `tun0` is up, your public IP is masked, shows which Nord server you're on, and compares its load to Nord's current top P2P pick.
 - **`transmission-vpn-refresh`** — force an immediate switch to Nord's currently-recommended P2P server (bypasses the hourly schedule and load-delta threshold). No-op if you're already on it.
+- **`transmission-ship`** — rsync everything in `./data/completed/` to the home-server Pi's Jellyfin library, then remove it locally. Defaults to `/mnt/t7/movies`; pass `--to series` for TV. Use `--dry-run` to preview. Files are removed source-side one at a time as they land, so an interrupted run resumes cleanly with no data lost. Trigger a Jellyfin library scan after (or wait for the next scheduled one). The Pi lives at `rahul@192.168.1.8` — edit `PI_HOST` in the script if that changes.
 - Drop `.torrent` files into `./data/watch/` to auto-add. Magnet URIs work via `transmission-remote -a 'magnet:?...'`.
 - Finished downloads land in `./data/completed/`.
 
@@ -68,6 +69,6 @@ For an immediate switch, use `transmission-vpn-refresh` instead of waiting for t
 
 - `docker-compose.yml` — both services (committed, no secrets).
 - `.env` / `.env.example` — secrets (gitignored) and template.
-- `bin/` — host-side wrappers: `transmission-remote`, `transmission-vpn-status`, `transmission-vpn-refresh`.
+- `bin/` — host-side wrappers: `transmission-remote`, `transmission-vpn-status`, `transmission-vpn-refresh`, `transmission-ship`.
 - `refresher/` — sidecar `Dockerfile`, `refresh.sh` (loop), `refresh-once.sh` (single iteration; reused by manual refresh).
 - `data/`, `config/`, `.refresher-state/` — runtime state (gitignored).

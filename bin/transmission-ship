@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Ship everything in data/completed/ to the Pi, then remove it locally.
+# Files are removed one-at-a-time as they land on the Pi, so an interrupted
+# run just resumes on the next invocation with no data lost.
+#
+# Usage:
+#   transmission-ship                 # movies (default)
+#   transmission-ship --to series     # ship to /mnt/t7/series instead
+#   transmission-ship --dry-run       # preview what would move
+#   transmission-ship --to series --dry-run
+
+set -euo pipefail
+
+PI_HOST="rahul@192.168.1.8"
+SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)/data/completed/"
+
+DEST="movies"
+DRY_RUN=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --to)
+      DEST="$2"; shift 2 ;;
+    --dry-run)
+      DRY_RUN="--dry-run"; shift ;;
+    -h|--help)
+      sed -n '2,10p' "$0"; exit 0 ;;
+    *)
+      echo "unknown arg: $1" >&2; exit 2 ;;
+  esac
+done
+
+case "$DEST" in
+  movies|series) ;;
+  *) echo "--to must be 'movies' or 'series' (got: $DEST)" >&2; exit 2 ;;
+esac
+
+PI_DEST="/mnt/t7/$DEST/"
+
+if [ -n "$DRY_RUN" ]; then
+  echo "== DRY RUN =="
+fi
+
+if [ ! -d "$SRC_DIR" ] || [ -z "$(ls -A "$SRC_DIR" 2>/dev/null)" ]; then
+  echo "nothing to ship in $SRC_DIR"
+  exit 0
+fi
+
+echo "shipping $SRC_DIR"
+echo "      -> $PI_HOST:$PI_DEST"
+echo
+
+rsync -avhP $DRY_RUN --remove-source-files \
+  "$SRC_DIR" "$PI_HOST:$PI_DEST"
+
+if [ -z "$DRY_RUN" ]; then
+  find "$SRC_DIR" -mindepth 1 -type d -empty -delete
+  echo
+  echo "done. remember to trigger a library scan in Jellyfin, or wait for the"
+  echo "next scheduled scan."
+fi
