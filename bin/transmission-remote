@@ -22,8 +22,12 @@ CONTAINER="transmission"
 RPC_HOST_PORT="127.0.0.1:9091"
 RPC_WAIT_SECS=90
 
+# Quiet by default. Set DEBUG=1 to see progress notes (container start,
+# RPC readiness polling, compose output). Errors are always printed.
+DEBUG="${DEBUG:-0}"
+
 die()  { printf 'transmission-remote(wrapper): %s\n' "$*" >&2; exit 1; }
-note() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >&2; }
+note() { [[ "$DEBUG" == "1" ]] && printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >&2; return 0; }
 
 # --- Docker reachable? --------------------------------------------------------
 docker info >/dev/null 2>&1 || die "docker daemon not reachable. start Docker / OrbStack."
@@ -32,7 +36,15 @@ docker info >/dev/null 2>&1 || die "docker daemon not reachable. start Docker / 
 running="$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || echo notfound)"
 if [[ "$running" != "true" ]]; then
     note "container '$CONTAINER' not running ($running). starting via docker compose..."
-    ( cd "$REPO_DIR" && docker compose up -d ) >&2
+    if [[ "$DEBUG" == "1" ]]; then
+        ( cd "$REPO_DIR" && docker compose up -d ) >&2
+    else
+        # Swallow compose output on the happy path; surface it only on failure.
+        if ! compose_out="$( cd "$REPO_DIR" && docker compose up -d 2>&1 )"; then
+            printf '%s\n' "$compose_out" >&2
+            die "failed to start container '$CONTAINER'"
+        fi
+    fi
 fi
 
 # --- Wait for transmission RPC ------------------------------------------------
