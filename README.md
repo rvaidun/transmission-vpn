@@ -25,7 +25,7 @@ Based on [haugene/docker-transmission-openvpn](https://haugene.github.io/docker-
    docker logs -f transmission       # wait for "Initialization Sequence Completed"
    ```
 
-4. Put the CLI wrappers on your PATH:
+4. Put the CLI wrappers on your PATH (run from the repo root):
 
    ```bash
    echo "export PATH=\"$(pwd)/bin:\$PATH\"" >> ~/.zshrc
