@@ -19,6 +19,11 @@ Based on [haugene/docker-transmission-openvpn](https://haugene.github.io/docker-
    - `HOST_REPO_DIR`: absolute path of this repo on the host.
    - `DATA_DIR` (optional): where downloads go; defaults to `$HOST_REPO_DIR/data`.
 
+   For changes only one host needs (say, mounting a media library and
+   downloading straight into it), put them in a `docker-compose.override.yml`
+   next to `docker-compose.yml`. It's gitignored, Compose loads it on its own,
+   and the sidecars pick it up when they recreate the container.
+
 2. Update `LOCAL_NETWORK` in `docker-compose.yml` to match your LAN CIDR (run `ifconfig | grep 'inet '` to find it).
 
 3. Build and start both services (transmission + the Nord refresher sidecar):
@@ -35,34 +40,13 @@ Based on [haugene/docker-transmission-openvpn](https://haugene.github.io/docker-
    exec zsh
    ```
 
-## On the home-server Pi
-
-Runs on the Pi (`rahul@192.168.1.8`) from `/home/rahul/transmission`. Its
-`.env` adds:
-
-```bash
-HOST_REPO_DIR=/home/rahul/transmission
-DATA_DIR=/mnt/t7/torrents          # watch/ lives here
-COMPOSE_FILE=docker-compose.yml:docker-compose.pi.yml
-```
-
-[`docker-compose.pi.yml`](./docker-compose.pi.yml) mounts the Jellyfin
-library on the T7 and downloads straight into it: `/media/movies` by
-default, `/media/series` if you pick it as the destination when adding a
-torrent. Unfinished files are `<name>.part`, which Jellyfin ignores.
-`transmission-ship` is only for a copy running on the Mac.
-
-Web UI with the VPN panel: https://transmission.internal.vaidun.com (the
-mini PC's Caddy → `192.168.1.8:9092`, on the tailnet and the LAN), or
-http://192.168.1.8:9092 from the LAN.
-
 ## Usage
 
 - **Web UI**: http://127.0.0.1:9092 (with the [VPN panel](#vpn-panel-in-the-web-ui-vpn-panel)), or the plain one on :9091
 - **`transmission-remote -l`** — the wrapper at `bin/transmission-remote` runs the real binary **inside** the container, auto-starting the container if it's not up and reading creds from the container's own env. You never need `transmission-cli` installed on your host.
 - **`transmission-vpn-status`** — one-shot health check. Confirms `tun0` is up, your public IP is masked, shows which Nord server you're on, and compares its load to Nord's current top P2P pick.
 - **`transmission-vpn-refresh`** — force an immediate switch to Nord's currently-recommended P2P server (bypasses the hourly schedule and load-delta threshold). No-op if you're already on it.
-- **`transmission-ship`** — rsync everything in `./data/completed/` to the home-server Pi's Jellyfin library, then remove it locally. Defaults to `/mnt/t7/movies`; pass `--to series` for TV. Use `--dry-run` to preview. Files are removed source-side one at a time as they land, so an interrupted run resumes cleanly with no data lost. Trigger a Jellyfin library scan after (or wait for the next scheduled one). The Pi lives at `rahul@192.168.1.8` — edit `PI_HOST` in the script if that changes.
+- **`transmission-ship`** — rsync everything in `completed/` to `SHIP_DEST` (a local path or `user@host:/path`, set in `.env`), then remove it locally. `SHIP_SUBDIR` sets a default subfolder; `--to <subfolder>` picks another (say, `--to series`). `--dry-run` previews. Files are removed one at a time as they land, so an interrupted run resumes cleanly with no data lost.
 - Drop `.torrent` files into `./data/watch/` to auto-add. Magnet URIs work via `transmission-remote -a 'magnet:?...'`.
 - Finished downloads land in `./data/completed/`.
 
@@ -74,8 +58,7 @@ http://192.168.1.8:9092 from the LAN.
 
 ![Transmission web UI with the VPN panel open: connected to ca2092 in Vancouver at 16% load, a Switch to best server button, and a list of Nord's recommended P2P servers with Connect buttons](docs/vpn-panel.png)
 
-http://127.0.0.1:9092 (on the Pi: https://transmission.internal.vaidun.com)
-is the regular Transmission web UI with a **VPN** button in the toolbar:
+http://127.0.0.1:9092 is the regular Transmission web UI with a **VPN** button in the toolbar:
 tunnel state, current server, its load and city, the VPN's public IP,
 **Switch to best server**, and a picker of Nord's recommended P2P servers,
 nearest first or by country. Port 9091 still serves the plain UI.

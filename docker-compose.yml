@@ -13,7 +13,7 @@ services:
       - "9091:9091"
     volumes:
       - /etc/localtime:/etc/localtime:ro
-      # DATA_DIR (optional, .env) puts downloads elsewhere, e.g. on the Pi's
+      # DATA_DIR (optional, .env) puts downloads elsewhere, e.g. on a
       # media drive; defaults to ./data in the repo.
       - ${DATA_DIR:-${HOST_REPO_DIR:?HOST_REPO_DIR must be set in .env to the absolute path of this repo on the host}/data}:/data
       - ${HOST_REPO_DIR}/config:/config

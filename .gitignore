@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Host-specific compose additions (extra mounts, download dir)
+docker-compose.override.yml
+
 # Transmission state and downloads
 data/
 config/

@@ -1,41 +1,62 @@
 #!/usr/bin/env bash
-# Ship everything in data/completed/ to the Pi, then remove it locally.
-# Files are removed one-at-a-time as they land on the Pi, so an interrupted
-# run just resumes on the next invocation with no data lost.
+# Move finished downloads (completed/ under DATA_DIR, default ./data) to
+# another folder or machine with rsync, then remove them locally. Files are
+# removed one at a time as they land, so an interrupted run resumes on the
+# next invocation with no data lost.
+#
+# Set in .env (or the environment):
+#   SHIP_DEST    rsync destination, e.g. user@nas:/srv/media or /Volumes/Media
+#   SHIP_SUBDIR  optional default subfolder of SHIP_DEST, e.g. movies
 #
 # Usage:
-#   transmission-ship                 # movies (default)
-#   transmission-ship --to series     # ship to /mnt/t7/series instead
+#   transmission-ship                 # to SHIP_DEST/SHIP_SUBDIR
+#   transmission-ship --to series     # to SHIP_DEST/series instead
 #   transmission-ship --dry-run       # preview what would move
-#   transmission-ship --to series --dry-run
 
 set -euo pipefail
 
-PI_HOST="rahul@192.168.1.8"
-SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)/data/completed/"
+REPO_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 
-DEST="movies"
+# A value from the environment, else from .env (read, not sourced: .env holds
+# passwords that need no shell quoting).
+setting() {
+  local v="${!1:-}"
+  if [ -z "$v" ] && [ -f "$REPO_DIR/.env" ]; then
+    v="$(grep -m1 "^$1=" "$REPO_DIR/.env" | cut -d= -f2-)" || true
+    v="${v%\"}"; v="${v#\"}"; v="${v%\'}"; v="${v#\'}"
+  fi
+  printf '%s' "$v"
+}
+
+SHIP_DEST="$(setting SHIP_DEST)"
+SUBDIR="$(setting SHIP_SUBDIR)"
+DATA_DIR="$(setting DATA_DIR)"
+SRC_DIR="${DATA_DIR:-$REPO_DIR/data}/completed/"
 DRY_RUN=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --to)
-      DEST="$2"; shift 2 ;;
+      [ $# -ge 2 ] || { echo "--to needs a subfolder" >&2; exit 2; }
+      SUBDIR="$2"; shift 2 ;;
     --dry-run)
       DRY_RUN="--dry-run"; shift ;;
     -h|--help)
-      sed -n '2,10p' "$0"; exit 0 ;;
+      sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0 ;;
     *)
       echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
 
-case "$DEST" in
-  movies|series) ;;
-  *) echo "--to must be 'movies' or 'series' (got: $DEST)" >&2; exit 2 ;;
+if [ -z "$SHIP_DEST" ]; then
+  echo "set SHIP_DEST in .env, e.g. SHIP_DEST=user@nas:/srv/media" >&2
+  exit 2
+fi
+case "$SUBDIR" in
+  *..*) echo "--to must not contain '..' (got: $SUBDIR)" >&2; exit 2 ;;
 esac
 
-PI_DEST="/mnt/t7/$DEST/"
+DEST="${SHIP_DEST%/}/${SUBDIR:+$SUBDIR/}"
 
 if [ -n "$DRY_RUN" ]; then
   echo "== DRY RUN =="
@@ -47,15 +68,13 @@ if [ ! -d "$SRC_DIR" ] || [ -z "$(ls -A "$SRC_DIR" 2>/dev/null)" ]; then
 fi
 
 echo "shipping $SRC_DIR"
-echo "      -> $PI_HOST:$PI_DEST"
+echo "      -> $DEST"
 echo
 
-rsync -avhP $DRY_RUN --remove-source-files \
-  "$SRC_DIR" "$PI_HOST:$PI_DEST"
+rsync -avhP $DRY_RUN --remove-source-files "$SRC_DIR" "$DEST"
 
 if [ -z "$DRY_RUN" ]; then
   find "$SRC_DIR" -mindepth 1 -type d -empty -delete
   echo
-  echo "done. remember to trigger a library scan in Jellyfin, or wait for the"
-  echo "next scheduled scan."
+  echo "done."
 fi
