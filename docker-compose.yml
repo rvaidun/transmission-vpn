@@ -80,3 +80,32 @@ services:
       driver: json-file
       options:
         max-size: "5m"
+
+  # The Transmission web UI plus a NordVPN panel in its toolbar (status, switch
+  # to best, pick a server): http://<host>:9092. Proxies to transmission:9091
+  # over the compose network; refresher/panel.py. Same image as the refresher,
+  # and the same docker.sock caveat: switching recreates the transmission
+  # service through switch-server.sh.
+  vpn-panel:
+    build: ./refresher
+    container_name: vpn-panel
+    restart: unless-stopped
+    command: ["python3", "/usr/local/bin/panel.py"]
+    depends_on:
+      - transmission
+    ports:
+      - "9092:9092"
+    environment:
+      - TRANSMISSION_RPC_USERNAME=${TRANSMISSION_RPC_USERNAME}
+      - TRANSMISSION_RPC_PASSWORD=${TRANSMISSION_RPC_PASSWORD}
+      - NORDVPN_PROTOCOL=udp
+      - NORD_GROUP_IDENTIFIER=legacy_p2p
+      - TRANSMISSION_SERVICE=transmission
+    volumes:
+      - ${HOST_REPO_DIR}:/workspace
+      - ${HOST_REPO_DIR}/.refresher-state:/state
+      - /var/run/docker.sock:/var/run/docker.sock
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"

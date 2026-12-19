@@ -13,8 +13,6 @@ set -uo pipefail
 LOAD_THRESHOLD_PP="${LOAD_THRESHOLD_PP:-20}"
 PROTO="${NORDVPN_PROTOCOL:-udp}"
 GROUP_IDENTIFIER="${NORD_GROUP_IDENTIFIER:-legacy_p2p}"
-SERVICE="${TRANSMISSION_SERVICE:-transmission}"
-WORKSPACE="${WORKSPACE_DIR:-/workspace}"
 STATE_DIR="${STATE_DIR:-/state}"
 STATE_FILE="$STATE_DIR/current-server"
 NORD_API="https://api.nordvpn.com/v1/servers"
@@ -36,13 +34,9 @@ fetch_load_for() {
         | jq -r 'if length > 0 and .[0].load != null then .[0].load else empty end'
 }
 
-recreate_transmission() {
-    local config=$1
-    log "recreating service '$SERVICE' with OPENVPN_CONFIG=$config"
-    if ! ( cd "$WORKSPACE" && OPENVPN_CONFIG="$config" docker compose up -d --force-recreate "$SERVICE" ); then
-        log "docker compose recreate failed; state file NOT updated"
-        return 1
-    fi
+# Recreates the service and writes the state file (see switch-server.sh).
+switch_to() {
+    /usr/local/bin/switch-server.sh "$1"
 }
 
 mkdir -p "$STATE_DIR"
@@ -64,10 +58,8 @@ fi
 
 if [[ -z "$current_host" ]]; then
     log "no prior state — pinning to $best_host"
-    if recreate_transmission "${best_host}.${PROTO}"; then
-        echo "$best_host" > "$STATE_FILE"
-    fi
-    exit 0
+    switch_to "$best_host"
+    exit $?
 fi
 
 if [[ "$best_host" == "$current_host" ]]; then
@@ -85,9 +77,7 @@ delta=$(( current_load - best_load ))
 log "current=$current_host (load ${current_load}%) → best=$best_host (load ${best_load}%); delta=${delta}pp, threshold=${LOAD_THRESHOLD_PP}pp"
 
 if (( delta >= LOAD_THRESHOLD_PP )); then
-    if recreate_transmission "${best_host}.${PROTO}"; then
-        echo "$best_host" > "$STATE_FILE"
-    fi
+    switch_to "$best_host"
 else
     log "delta below threshold; staying on $current_host"
 fi

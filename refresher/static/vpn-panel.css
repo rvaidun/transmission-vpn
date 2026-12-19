@@ -1,0 +1,127 @@
+/* NordVPN panel for the Transmission web UI (vpn-panel.js). Uses the UI's
+   own color variables so it follows its light/dark theme. */
+
+.vpn-button {
+  align-items: center;
+  align-self: center;
+  background: transparent;
+  border: 1px solid var(--color-border-default, #8884);
+  border-radius: 999px;
+  color: var(--color-fg-primary, inherit);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 13px;
+  gap: 6px;
+  margin: 0 6px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+.vpn-button:hover { background: var(--color-bg-hover, #8882); }
+.vpn-button:focus-visible { outline: 2px solid var(--default-accent-color, #3b82f6); outline-offset: 2px; }
+
+.vpn-dot {
+  background: #9ca3af;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+  height: 8px;
+  width: 8px;
+}
+.vpn-dot[data-tone="up"] { background: #22c55e; }
+.vpn-dot[data-tone="down"] { background: #ef4444; }
+.vpn-dot[data-tone="busy"] { animation: vpn-pulse 1s ease-in-out infinite; background: #f59e0b; }
+@keyframes vpn-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .vpn-dot[data-tone="busy"] { animation: none; } }
+
+.vpn-popover {
+  background: var(--color-bg-popup, #fff);
+  border: 1px solid var(--color-border-default, #8886);
+  border-radius: 8px;
+  box-shadow: 0 8px 28px #0004;
+  box-sizing: border-box;
+  color: var(--color-fg-on-popup, var(--color-fg-primary, #111));
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  gap: 10px;
+  max-height: calc(100vh - 80px);
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  position: fixed;
+  right: 8px;
+  top: 56px;
+  width: 360px;
+  z-index: 1000;
+}
+.vpn-popover[hidden] { display: none; }
+
+.vpn-head { align-items: center; display: flex; justify-content: space-between; }
+.vpn-head strong { font-size: 14px; }
+.vpn-close {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+}
+
+.vpn-rows { display: grid; gap: 4px 12px; grid-template-columns: auto 1fr; margin: 0; }
+.vpn-rows dt { color: var(--color-fg-secondary, #666); }
+.vpn-rows dd { font-variant-numeric: tabular-nums; margin: 0; overflow-wrap: anywhere; }
+
+.vpn-section {
+  border-top: 1px solid var(--color-border-default, #8884);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+}
+.vpn-section-title { font-weight: 600; }
+
+.vpn-primary,
+.vpn-servers button {
+  background: var(--default-accent-color, #3b82f6);
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  padding: 6px 10px;
+}
+.vpn-servers button { font-size: 12px; padding: 3px 8px; }
+.vpn-primary:disabled,
+.vpn-servers button:disabled { cursor: default; opacity: 0.5; }
+
+.vpn-country {
+  background: var(--color-bg-primary, #fff);
+  border: 1px solid var(--color-border-default, #8886);
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  padding: 4px 6px;
+}
+
+.vpn-servers { list-style: none; margin: 0; max-height: 260px; overflow-y: auto; padding: 0; }
+.vpn-servers li {
+  align-items: center;
+  border-bottom: 1px solid var(--color-border-default, #8882);
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 70px 1fr 36px 64px;
+  padding: 5px 0;
+}
+.vpn-servers li.vpn-empty { display: block; color: var(--color-fg-secondary, #666); }
+.vpn-servers li.vpn-current { font-weight: 600; }
+.vpn-host { font-variant-numeric: tabular-nums; }
+.vpn-place { color: var(--color-fg-secondary, #666); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vpn-load { font-variant-numeric: tabular-nums; text-align: right; }
+.vpn-tag { color: var(--color-fg-secondary, #666); font-size: 12px; text-align: center; }
+
+.vpn-note { color: var(--color-fg-secondary, #666); font-size: 12px; margin: 0; }
+.vpn-message { margin: 0; }
+.vpn-message:empty { display: none; }
+.vpn-message.vpn-error { color: var(--color-fg-error, #dc2626); }
