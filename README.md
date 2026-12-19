@@ -37,12 +37,23 @@ Based on [haugene/docker-transmission-openvpn](https://haugene.github.io/docker-
 
 ## On the home-server Pi
 
-Runs on the Pi (`rahul@192.168.1.8`) from `/home/rahul/transmission`, with
-`DATA_DIR=/mnt/t7/torrents` so downloads land on the T7 next to the Jellyfin
-library: move finished ones from `/mnt/t7/torrents/completed/` into
-`/mnt/t7/movies/` or `/mnt/t7/series/` (same drive, so `mv` is instant).
-`transmission-ship` is only for a copy running on the Mac. Web UI at
-http://192.168.1.8:9091 from the LAN.
+Runs on the Pi (`rahul@192.168.1.8`) from `/home/rahul/transmission`. Its
+`.env` adds:
+
+```bash
+HOST_REPO_DIR=/home/rahul/transmission
+DATA_DIR=/mnt/t7/torrents          # watch/ lives here
+COMPOSE_FILE=docker-compose.yml:docker-compose.pi.yml
+```
+
+[`docker-compose.pi.yml`](./docker-compose.pi.yml) mounts the Jellyfin
+library on the T7 and downloads straight into it: `/media/movies` by
+default, `/media/series` if you pick it as the destination when adding a
+torrent. Unfinished files are `<name>.part`, which Jellyfin ignores.
+`transmission-ship` is only for a copy running on the Mac.
+
+Web UI: https://transmission.internal.vaidun.com (the mini PC's Caddy, on
+the tailnet and the LAN), or http://192.168.1.8:9091 from the LAN.
 
 ## Usage
 

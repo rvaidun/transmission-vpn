@@ -1,0 +1,18 @@
+# Pi-only additions, loaded via COMPOSE_FILE=docker-compose.yml:docker-compose.pi.yml
+# in the Pi's .env (the refresher sidecar reads the same .env, so its
+# recreates keep these too).
+#
+# Downloads land straight in the Jellyfin library on the T7: movies by
+# default, or pick /media/series as the destination when adding a torrent.
+# No incomplete dir: an unfinished file sits next to the finished ones as
+# <name>.part, which Jellyfin ignores, and is renamed in place when done (a
+# move between bind mounts would be a full copy).
+services:
+  transmission:
+    volumes:
+      - /mnt/t7/movies:/media/movies
+      - /mnt/t7/series:/media/series
+    environment:
+      - TRANSMISSION_DOWNLOAD_DIR=/media/movies
+      - TRANSMISSION_INCOMPLETE_DIR_ENABLED=false
+      - TRANSMISSION_RENAME_PARTIAL_FILES=true
