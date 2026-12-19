@@ -94,7 +94,7 @@ The `nordvpn-refresher` service runs once per hour:
 2. Compares it to whatever we're currently pinned to.
 3. Switches the `transmission` service only if the new server's load is **at least 20 percentage points** lower than the current one's. Otherwise no-op — container-restart churn isn't worth a marginal load drop.
 
-State (which server we're pinned to) lives in `./.refresher-state/` and survives restarts. A switch also writes `OPENVPN_CONFIG=<server>` to `.env`, so a plain `docker compose up -d` on the host keeps the pinned server instead of falling back to the whole P2P group. Knobs are in the sidecar's `environment:` block in `docker-compose.yml`:
+State (which server we're pinned to) lives in `./.refresher-state/` and survives restarts. A switch writes `NORDVPN_SERVER=<server>` to `.env`, so a plain `docker compose up -d` on the host keeps the pinned server; with none pinned, the image connects to Nord's top pick among P2P servers (`NORDVPN_CATEGORY=legacy_p2p`). The image's Nord script ignores `OPENVPN_CONFIG`. Knobs are in the sidecar's `environment:` block in `docker-compose.yml`:
 
 - `REFRESH_INTERVAL_SECS` — how often to check (default `3600`)
 - `LOAD_THRESHOLD_PP` — minimum percentage-point load drop required to switch (default `20`)

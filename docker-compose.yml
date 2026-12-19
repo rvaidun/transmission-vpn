@@ -20,13 +20,12 @@ services:
     environment:
       # --- VPN ---
       - OPENVPN_PROVIDER=NORDVPN
-      # Pick a server group OR specific country. Examples:
-      #   us2000.nordvpn.com.udp   (specific server)
-      #   us                       (any US server)
-      #   p2p                      (NordVPN's P2P-optimized group, recommended for torrenting)
-      # Refresher sidecar overrides this at runtime with a specific server
-      # (e.g. us12345.nordvpn.com.udp). Default = whole P2P group.
-      - OPENVPN_CONFIG=${OPENVPN_CONFIG:-p2p}
+      # The image's NordVPN script ignores OPENVPN_CONFIG: it connects to
+      # NORDVPN_SERVER if set, else Nord's top recommendation within
+      # NORDVPN_CATEGORY. legacy_p2p keeps it on servers that allow P2P.
+      # switch-server.sh (refresher, VPN panel) pins NORDVPN_SERVER in .env.
+      - NORDVPN_CATEGORY=legacy_p2p
+      - NORDVPN_SERVER=${NORDVPN_SERVER:-}
       - OPENVPN_USERNAME=${OPENVPN_USERNAME}
       - OPENVPN_PASSWORD=${OPENVPN_PASSWORD}
       - NORDVPN_PROTOCOL=udp
