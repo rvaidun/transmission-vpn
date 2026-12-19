@@ -181,7 +181,11 @@ def start_switch(hostname):
 
 
 def status():
-    t = tunnel()
+    with _switch_lock:
+        switching = _switch["active"]
+    # Mid-switch the container is being recreated and docker exec just hangs.
+    t = ({"running": False, "tun": None, "server": None, "ip": None}
+         if switching else tunnel())
     current = None
     if t["server"]:
         try:
