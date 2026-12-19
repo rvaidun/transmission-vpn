@@ -26,12 +26,14 @@ fetch_best() {
         | jq -r 'if length > 0 and .[0].hostname and .[0].load != null then "\(.[0].hostname) \(.[0].load)" else empty end'
 }
 
+# Nord ignores filters[hostname] (it returns an arbitrary server), so take the
+# load from the full server list, slimmed to hostname + load (~300 KB).
 fetch_load_for() {
     local host=$1
-    curl -fsS --max-time 15 \
-        "$NORD_API?filters%5Bhostname%5D=${host}&limit=1" \
+    curl -fsS --max-time 20 \
+        "$NORD_API?limit=20000&fields%5Bservers.hostname%5D&fields%5Bservers.load%5D" \
         2>/dev/null \
-        | jq -r 'if length > 0 and .[0].load != null then .[0].load else empty end'
+        | jq -r --arg h "$host" 'first(.[] | select(.hostname == $h) | .load) // empty'
 }
 
 # Recreates the service and writes the state file (see switch-server.sh).

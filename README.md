@@ -52,12 +52,13 @@ default, `/media/series` if you pick it as the destination when adding a
 torrent. Unfinished files are `<name>.part`, which Jellyfin ignores.
 `transmission-ship` is only for a copy running on the Mac.
 
-Web UI: https://transmission.internal.vaidun.com (the mini PC's Caddy, on
-the tailnet and the LAN), or http://192.168.1.8:9091 from the LAN.
+Web UI with the VPN panel: https://transmission.internal.vaidun.com (the
+mini PC's Caddy → `192.168.1.8:9092`, on the tailnet and the LAN), or
+http://192.168.1.8:9092 from the LAN.
 
 ## Usage
 
-- **Web UI**: http://127.0.0.1:9091
+- **Web UI**: http://127.0.0.1:9092 (with the [VPN panel](#vpn-panel-in-the-web-ui-vpn-panel)), or the plain one on :9091
 - **`transmission-remote -l`** — the wrapper at `bin/transmission-remote` runs the real binary **inside** the container, auto-starting the container if it's not up and reading creds from the container's own env. You never need `transmission-cli` installed on your host.
 - **`transmission-vpn-status`** — one-shot health check. Confirms `tun0` is up, your public IP is masked, shows which Nord server you're on, and compares its load to Nord's current top P2P pick.
 - **`transmission-vpn-refresh`** — force an immediate switch to Nord's currently-recommended P2P server (bypasses the hourly schedule and load-delta threshold). No-op if you're already on it.
@@ -68,6 +69,22 @@ the tailnet and the LAN), or http://192.168.1.8:9091 from the LAN.
 ### Caveat for `transmission-remote -a <file>`
 
 `transmission-remote` runs *inside* the container, so file paths are evaluated container-side. Either drop torrents into `./data/watch/` (the auto-add directory) or reference them under `/data/...` (the repo's `./data/` is bind-mounted there). Magnet URIs work transparently.
+
+## VPN panel in the web UI (`vpn-panel`)
+
+http://127.0.0.1:9092 (on the Pi: https://transmission.internal.vaidun.com)
+is the regular Transmission web UI with a **VPN** button in the toolbar:
+tunnel state, current server, its load and city, the VPN's public IP,
+**Switch to best server**, and a picker of Nord's recommended P2P servers,
+nearest first or by country. Port 9091 still serves the plain UI.
+
+`refresher/panel.py` proxies to `transmission:9091` and adds
+`static/vpn-panel.js` and `.css` to the page. Its API
+(`/transmission/web/vpn-api/`) checks the Transmission login. A switch runs
+`switch-server.sh`, the same one the hourly refresher uses (a lock stops
+both switching at once): it recreates the `transmission` container, so the UI
+and torrents drop for about 20 seconds. A server you pick stays until the
+hourly refresher finds one at least `LOAD_THRESHOLD_PP` less loaded.
 
 ## Auto server refresh (`nordvpn-refresher` sidecar)
 

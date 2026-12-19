@@ -101,7 +101,9 @@ except Exception:
     best_load="$(printf '%s\n' "$best_resp" | sed -n '1p')"
     best_host="$(printf '%s\n' "$best_resp" | sed -n '2p')"
 
-    current_resp="$(curl -fsS -m 8 "$NORD_API?filters%5Bhostname%5D=${current_host}&limit=1" 2>/dev/null \
+    # Nord ignores filters[hostname], so pick it out of the full (slimmed) list.
+    current_resp="$(curl -fsS -m 20 "$NORD_API?limit=20000&fields%5Bservers.hostname%5D&fields%5Bservers.load%5D" 2>/dev/null \
+                    | python3 -c "import json,sys; d=[s for s in json.load(sys.stdin) if s.get('hostname')=='$current_host']; json.dump(d, sys.stdout)" 2>/dev/null \
                     | python3 -c "$parse_load" 2>/dev/null || true)"
     current_load="$(printf '%s\n' "$current_resp" | sed -n '1p')"
 

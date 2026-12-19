@@ -95,9 +95,21 @@ def recommendations(country_id=None, limit=25):
     return [summarize(s) for s in nord("/servers/recommendations", params)]
 
 
+def all_servers():
+    """Every Nord server, slimmed to what we show (~900 KB). Nord's API
+    ignores filters[hostname] (it returns an arbitrary server), so a single
+    server's load has to come from the full list."""
+    fields = ["hostname", "load", "locations.country.name",
+              "locations.country.code", "locations.country.city.name"]
+    params = [("limit", 20000)] + [(f"fields[servers.{f}]", "") for f in fields]
+    url = f"{NORD_API}/servers?{urllib.parse.urlencode(params)}"
+    with urllib.request.urlopen(url, timeout=20) as resp:
+        return {s["hostname"]: s for s in json.load(resp) if s.get("locations")}
+
+
 def server_info(hostname):
-    found = nord("/servers", {"filters[hostname]": hostname, "limit": 1})
-    return summarize(found[0]) if found else None
+    found = cached("all-servers", 120, all_servers).get(hostname)
+    return summarize(found) if found else {"hostname": hostname}
 
 
 def countries():
