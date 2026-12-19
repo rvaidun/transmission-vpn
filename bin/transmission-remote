@@ -17,7 +17,7 @@
 
 set -euo pipefail
 
-REPO_DIR="/Users/rahulvaidun/transmission"
+REPO_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 CONTAINER="transmission"
 RPC_HOST_PORT="127.0.0.1:9091"
 RPC_WAIT_SECS=90

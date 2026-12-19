@@ -11,7 +11,8 @@
 set -uo pipefail
 
 CONTAINER="transmission"
-STATE_FILE="/Users/rahulvaidun/transmission/.refresher-state/current-server"
+REPO_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+STATE_FILE="$REPO_DIR/.refresher-state/current-server"
 
 GREEN=$'\e[32m'; RED=$'\e[31m'; YELLOW=$'\e[33m'; DIM=$'\e[2m'; RESET=$'\e[0m'
 ok()   { printf '  %sOK  %s  %s\n' "$GREEN"  "$RESET" "$1"; }

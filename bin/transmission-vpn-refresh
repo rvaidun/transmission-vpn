@@ -9,6 +9,8 @@
 
 set -euo pipefail
 
+REPO_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+
 CONTAINER="nordvpn-refresher"
 
 die() { printf 'transmission-vpn-refresh: %s\n' "$*" >&2; exit 1; }
@@ -17,7 +19,7 @@ docker info >/dev/null 2>&1 || die "docker daemon not reachable. start Docker / 
 
 running="$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || echo notfound)"
 if [[ "$running" != "true" ]]; then
-    die "sidecar '$CONTAINER' not running ($running). bring stack up: cd /Users/rahulvaidun/transmission && docker compose up -d"
+    die "sidecar '$CONTAINER' not running ($running). bring stack up: cd $REPO_DIR && docker compose up -d"
 fi
 
 exec docker exec -e LOAD_THRESHOLD_PP=0 "$CONTAINER" /usr/local/bin/refresh-once.sh

@@ -16,6 +16,9 @@ Based on [haugene/docker-transmission-openvpn](https://haugene.github.io/docker-
    - `OPENVPN_USERNAME` / `OPENVPN_PASSWORD`: NordVPN **service credentials** (not your account email/password). Generate at https://my.nordaccount.com/dashboard/nordvpn/manual-setup/
    - `TRANSMISSION_RPC_USERNAME` / `TRANSMISSION_RPC_PASSWORD`: web UI / RPC auth.
 
+   - `HOST_REPO_DIR`: absolute path of this repo on the host.
+   - `DATA_DIR` (optional): where downloads go; defaults to `$HOST_REPO_DIR/data`.
+
 2. Update `LOCAL_NETWORK` in `docker-compose.yml` to match your LAN CIDR (run `ifconfig | grep 'inet '` to find it).
 
 3. Build and start both services (transmission + the Nord refresher sidecar):
@@ -31,6 +34,15 @@ Based on [haugene/docker-transmission-openvpn](https://haugene.github.io/docker-
    echo "export PATH=\"$(pwd)/bin:\$PATH\"" >> ~/.zshrc
    exec zsh
    ```
+
+## On the home-server Pi
+
+Runs on the Pi (`rahul@192.168.1.8`) from `/home/rahul/transmission`, with
+`DATA_DIR=/mnt/t7/torrents` so downloads land on the T7 next to the Jellyfin
+library: move finished ones from `/mnt/t7/torrents/completed/` into
+`/mnt/t7/movies/` or `/mnt/t7/series/` (same drive, so `mv` is instant).
+`transmission-ship` is only for a copy running on the Mac. Web UI at
+http://192.168.1.8:9091 from the LAN.
 
 ## Usage
 
