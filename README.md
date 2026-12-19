@@ -72,6 +72,8 @@ http://192.168.1.8:9092 from the LAN.
 
 ## VPN panel in the web UI (`vpn-panel`)
 
+![Transmission web UI with the VPN panel open: connected to ca2092 in Vancouver at 16% load, a Switch to best server button, and a list of Nord's recommended P2P servers with Connect buttons](docs/vpn-panel.png)
+
 http://127.0.0.1:9092 (on the Pi: https://transmission.internal.vaidun.com)
 is the regular Transmission web UI with a **VPN** button in the toolbar:
 tunnel state, current server, its load and city, the VPN's public IP,
